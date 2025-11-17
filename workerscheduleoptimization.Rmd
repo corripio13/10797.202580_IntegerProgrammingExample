@@ -1,0 +1,90 @@
+---
+title: "AP Staffing Optimization"
+output: html_document
+author: "Hayden L."
+date: "2025-11-15"
+---
+
+This file formulates and solves the linear optimization problem for staffing the Cleveland AP hub. Workers work five consecutive days with two consecutive days off. The goal is to minimize total weekly wages while ensuring that staffing requirements for each day are satisfied.
+
+```{r setup, include=FALSE}
+library(lpSolve)
+```
+
+# Define Shifts and Wages
+
+There are seven shifts, each defined by two consecutive days off. We construct a matrix mapping each shift to the days worked (1 = works, 0 = off):
+
+```{r}
+# Days: Sun Mon Tue Wed Thu Fri Sat
+work_matrix <- rbind(
+c(0,0,1,1,1,1,1), # Shift 1: Off Sun/Mon
+c(1,0,0,1,1,1,1), # Shift 2: Off Mon/Tue
+c(1,1,0,0,1,1,1), # Shift 3: Off Tue/Wed
+c(1,1,1,0,0,1,1), # Shift 4: Off Wed/Thu
+c(1,1,1,1,0,0,1), # Shift 5: Off Thu/Fri
+c(1,1,1,1,1,0,0), # Shift 6: Off Fri/Sat
+c(0,1,1,1,1,1,0) # Shift 7: Off Sat/Sun
+)
+
+
+wages <- c(775, 800, 800, 800, 800, 775, 750)
+requirements <- c(18, 27, 22, 26, 25, 21, 19)
+```
+
+
+# Linear Programming Formulation
+
+We let \(x_i\) be the number of workers assigned to shift *i*. The objective is to minimize the total cost:
+
+\[
+\min \sum_i w_i x_i
+\]
+
+Subject to daily staffing constraints:
+
+\[
+A x \ge R
+\]
+
+And non-negativity integer constraints:
+
+\[
+x_i \ge 0, \; x_i \in \mathbb{Z}
+\]
+
+```{r}
+lp_model <- lp(direction = "min",
+objective.in = wages,
+const.mat = work_matrix,
+const.dir = rep(">=", 7),
+const.rhs = requirements,
+all.int = TRUE)
+
+
+lp_model$status
+```
+
+# Optimal Solution
+
+```{r}
+solution <- lp_model$solution
+solution
+```
+
+# Total Cost
+
+```{r}
+total_cost <- lp_model$objval
+total_cost
+```
+
+# Workers Available Each Day
+
+```{r}
+available_each_day <- work_matrix %*% solution
+available_each_day
+```
+
+# Summary
+This model provides the minimum weekly staffing cost and shows the number of workers available each day, ensuring that coverage meets or exceeds requirements.
